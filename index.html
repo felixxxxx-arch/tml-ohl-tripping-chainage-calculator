@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>TML OHL Tripping Chainage Calculator</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="tml_chainage_data.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="app-shell">
+    <h1>TML OHL Tripping Chainage Calculator</h1>
+
+    <form id="calculator-form" class="calculator-form" novalidate>
+      <div class="input-grid">
+        <section class="sensor-panel" aria-labelledby="sensor-1-heading">
+          <h2 id="sensor-1-heading">Sensor 1</h2>
+          <label for="sensor-1">Select or search sensor</label>
+          <input id="sensor-1" name="sensor1" type="text" list="sensor-options" autocomplete="off" placeholder="Choose an option">
+          <label for="reading-1">Reading (km)</label>
+          <input id="reading-1" name="reading1" type="number" inputmode="decimal" step="0.001" placeholder="0.000">
+        </section>
+
+        <section class="sensor-panel" aria-labelledby="sensor-2-heading">
+          <h2 id="sensor-2-heading">Sensor 2</h2>
+          <label for="sensor-2">Select or search sensor</label>
+          <input id="sensor-2" name="sensor2" type="text" list="sensor-options" autocomplete="off" placeholder="Choose an option">
+          <label for="reading-2">Reading (km)</label>
+          <input id="reading-2" name="reading2" type="number" inputmode="decimal" step="0.001" placeholder="0.000">
+        </section>
+      </div>
+
+      <datalist id="sensor-options"></datalist>
+      <button class="calculate-button" type="submit">Calculate fault range</button>
+    </form>
+
+    <p class="limit-caption">Maximum acceptable fault-range length: 1.500 km</p>
+
+    <section id="results" class="results" aria-live="polite" hidden>
+      <hr>
+
+      <div id="detected-context" hidden>
+        <div class="metric-grid">
+          <div class="metric-card">
+            <span>Detected Range</span>
+            <strong id="detected-range"></strong>
+          </div>
+          <div class="metric-card">
+            <span>Detected Track</span>
+            <strong id="detected-track"></strong>
+          </div>
+        </div>
+        <p id="range-boundaries" class="boundaries"></p>
+      </div>
+
+      <div id="message-area"></div>
+      <div id="final-result"></div>
+
+      <section id="options-section" hidden>
+        <h2>All possible fault ranges</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Option</th>
+                <th>Sensor 1 position</th>
+                <th>Sensor 2 position</th>
+                <th>Fault range</th>
+                <th>Length (km)</th>
+                <th>Status</th>
+                <th>Reason</th>
+              </tr>
+            </thead>
+            <tbody id="options-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <details id="calculation-details" class="calculation-details">
+        <summary>Calculation details</summary>
+        <div id="details-content" class="details-content"></div>
+      </details>
+    </section>
+
+    <div id="startup-error" class="alert alert-error" hidden></div>
+  </main>
+</body>
+</html>
