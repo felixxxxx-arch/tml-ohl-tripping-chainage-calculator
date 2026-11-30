@@ -16,67 +16,43 @@
     <form id="calculator-form" class="calculator-form" novalidate>
       <div class="input-grid">
         <section class="sensor-panel" aria-labelledby="sensor-1-heading">
-          <h2 id="sensor-1-heading">Sensor 1</h2>
-          <label for="sensor-1">Select or search sensor</label>
+          <h2 id="sensor-1-heading">Circuit Breaker 1 ID</h2>
+          <label for="sensor-1">Select or search circuit breaker</label>
           <input id="sensor-1" name="sensor1" type="text" list="sensor-options" autocomplete="off" placeholder="Choose an option">
-          <label for="reading-1">Reading (km)</label>
+          <label for="reading-1">Value 1</label>
           <input id="reading-1" name="reading1" type="number" inputmode="decimal" step="0.001" placeholder="0.000">
         </section>
 
         <section class="sensor-panel" aria-labelledby="sensor-2-heading">
-          <h2 id="sensor-2-heading">Sensor 2</h2>
-          <label for="sensor-2">Select or search sensor</label>
+          <h2 id="sensor-2-heading">Circuit Breaker 2 ID</h2>
+          <label for="sensor-2">Select or search circuit breaker</label>
           <input id="sensor-2" name="sensor2" type="text" list="sensor-options" autocomplete="off" placeholder="Choose an option">
-          <label for="reading-2">Reading (km)</label>
+          <label for="reading-2">Value 2</label>
           <input id="reading-2" name="reading2" type="number" inputmode="decimal" step="0.001" placeholder="0.000">
         </section>
       </div>
+
+      <fieldset class="unit-selector">
+        <legend>Input unit</legend>
+        <div class="unit-options">
+          <label>
+            <input type="radio" name="input-unit" value="Fault locator %" checked>
+            <span>Fault locator %</span>
+          </label>
+          <label>
+            <input type="radio" name="input-unit" value="Fault locator km">
+            <span>Fault locator km</span>
+          </label>
+        </div>
+      </fieldset>
 
       <datalist id="sensor-options"></datalist>
       <button class="calculate-button" type="submit">Calculate fault range</button>
     </form>
 
-    <p class="limit-caption">Maximum acceptable fault-range length: 1.500 km</p>
-
     <section id="results" class="results" aria-live="polite" hidden>
       <hr>
-
-      <div id="detected-context" hidden>
-        <div class="metric-grid">
-          <div class="metric-card">
-            <span>Detected Range</span>
-            <strong id="detected-range"></strong>
-          </div>
-          <div class="metric-card">
-            <span>Detected Track</span>
-            <strong id="detected-track"></strong>
-          </div>
-        </div>
-        <p id="range-boundaries" class="boundaries"></p>
-      </div>
-
-      <div id="message-area"></div>
       <div id="final-result"></div>
-
-      <section id="options-section" hidden>
-        <h2>All possible fault ranges</h2>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Option</th>
-                <th>Sensor 1 position</th>
-                <th>Sensor 2 position</th>
-                <th>Fault range</th>
-                <th>Length (km)</th>
-                <th>Status</th>
-                <th>Reason</th>
-              </tr>
-            </thead>
-            <tbody id="options-body"></tbody>
-          </table>
-        </div>
-      </section>
 
       <details id="calculation-details" class="calculation-details">
         <summary>Calculation details</summary>

@@ -11,7 +11,20 @@
   function prepareDatabase(data) {
     const sensors = new Map(data.sensors.map((sensor) => [sensor.id.toUpperCase(), sensor]));
     const ranges = new Map(data.ranges.map((range) => [`${range.id}|${range.track}`, range]));
-    return { ...data, sensorMap: sensors, rangeMap: ranges };
+    const pairs = new Map();
+    data.ranges.forEach((range) => {
+      if (range.sensorIds.length === 2) {
+        const [first, second] = range.sensorIds.map((id) => id.toUpperCase());
+        pairs.set(first, second);
+        pairs.set(second, first);
+      }
+    });
+    return { ...data, sensorMap: sensors, rangeMap: ranges, pairMap: pairs };
+  }
+
+  function pairedCircuitBreaker(rawData, sensorId) {
+    const db = rawData.pairMap ? rawData : prepareDatabase(rawData);
+    return db.pairMap.get(String(sensorId ?? "").trim().toUpperCase()) ?? null;
   }
 
   function invalidResult(reasons, extra = {}) {
@@ -61,6 +74,18 @@
         withinBoundaries: inside(sensor.chainage + distance, group, tolerance)
       }
     };
+  }
+
+  function uniqueCandidatePositions(candidates, tolerance) {
+    const unique = [];
+    ["minus", "plus"].forEach((direction) => {
+      const candidate = candidates[direction];
+      const alreadyIncluded = unique.some(
+        (existing) => Math.abs(existing.chainage - candidate.chainage) <= tolerance
+      );
+      if (!alreadyIncluded) unique.push(candidate);
+    });
+    return unique;
   }
 
   function sameInterval(left, right, tolerance) {
@@ -113,17 +138,19 @@
     const distance2 = parsed2.value;
     const candidates1 = sensorCandidates(sensor1, distance1, group, tolerance);
     const candidates2 = sensorCandidates(sensor2, distance2, group, tolerance);
+    const uniqueCandidates1 = uniqueCandidatePositions(candidates1, tolerance);
+    const uniqueCandidates2 = uniqueCandidatePositions(candidates2, tolerance);
     const candidateSets = [
-      { sensor: sensor1, distance: distance1, candidates: candidates1 },
-      { sensor: sensor2, distance: distance2, candidates: candidates2 }
+      { sensor: sensor1, distance: distance1, candidates: candidates1, uniqueCandidates: uniqueCandidates1 },
+      { sensor: sensor2, distance: distance2, candidates: candidates2, uniqueCandidates: uniqueCandidates2 }
     ];
     const trace = [
       `Automatically identified Section ${group.id}, Track ${group.track}.`,
       `Section boundaries: ${group.lowerBoundary.toFixed(3)} to ${group.upperBoundary.toFixed(3)} km.`
     ];
     const invalidReadings = [];
-    candidateSets.forEach(({ sensor, candidates }) => {
-      if (!candidates.minus.withinBoundaries && !candidates.plus.withinBoundaries) {
+    candidateSets.forEach(({ sensor, uniqueCandidates }) => {
+      if (!uniqueCandidates.some((candidate) => candidate.withinBoundaries)) {
         invalidReadings.push(
           `${sensor.id} reading has no valid candidate position within its Section/Track boundaries.`
         );
@@ -134,37 +161,40 @@
     }
 
     const combinations = [];
-    const directions = [["minus", "minus"], ["minus", "plus"], ["plus", "minus"], ["plus", "plus"]];
-    directions.forEach(([direction1, direction2], index) => {
-      const candidate1 = candidates1[direction1];
-      const candidate2 = candidates2[direction2];
-      const start = Math.min(candidate1.chainage, candidate2.chainage);
-      const end = Math.max(candidate1.chainage, candidate2.chainage);
-      const length = end - start;
-      const outside = [candidate1, candidate2]
-        .filter((candidate) => !candidate.withinBoundaries)
-        .map((candidate) => candidate.sensorId);
-      let status;
-      let reason;
-      if (outside.length) {
-        status = "REJECTED";
-        reason = `Candidate outside section boundary: ${outside.join(", ")}.`;
-      } else if (length > maximumLength + tolerance) {
-        status = "REJECTED";
-        reason = `Range length exceeds ${maximumLength.toFixed(3)} km.`;
-      } else {
-        status = "ACCEPTABLE";
-        reason = "Within boundaries and range-length limit.";
-      }
-      combinations.push({
-        option: index + 1,
-        sensor1Candidate: candidate1,
-        sensor2Candidate: candidate2,
-        rangeStart: start,
-        rangeEnd: end,
-        rangeLength: length,
-        status,
-        reason
+    const seenCombinations = new Set();
+    uniqueCandidates1.forEach((candidate1) => {
+      uniqueCandidates2.forEach((candidate2) => {
+        const combinationKey = `${candidate1.chainage.toFixed(9)}|${candidate2.chainage.toFixed(9)}`;
+        if (seenCombinations.has(combinationKey)) return;
+        seenCombinations.add(combinationKey);
+        const start = Math.min(candidate1.chainage, candidate2.chainage);
+        const end = Math.max(candidate1.chainage, candidate2.chainage);
+        const length = end - start;
+        const outside = [candidate1, candidate2]
+          .filter((candidate) => !candidate.withinBoundaries)
+          .map((candidate) => candidate.sensorId);
+        let status;
+        let reason;
+        if (outside.length) {
+          status = "REJECTED";
+          reason = `Candidate outside section boundary: ${outside.join(", ")}.`;
+        } else if (length > maximumLength + tolerance) {
+          status = "REJECTED";
+          reason = `Range length exceeds ${maximumLength.toFixed(3)} km.`;
+        } else {
+          status = "ACCEPTABLE";
+          reason = "Within boundaries and range-length limit.";
+        }
+        combinations.push({
+          option: combinations.length + 1,
+          sensor1Candidate: candidate1,
+          sensor2Candidate: candidate2,
+          rangeStart: start,
+          rangeEnd: end,
+          rangeLength: length,
+          status,
+          reason
+        });
       });
     });
 
@@ -244,6 +274,18 @@
       .replace(/section boundary/gi, "range boundary");
   }
 
+  function normalizeRangeName(name) {
+    return String(name).replace(/\bHPTSC\b/gi, "HP TSC");
+  }
+
+  function trackLabel(track) {
+    return track === "DT" ? "D/T" : "U/T";
+  }
+
+  function toleranceRange(range) {
+    return [range[0] - 0.5, range[1] + 0.5];
+  }
+
   function escapeHtml(value) {
     return String(value).replace(/[&<>'"]/g, (character) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", "\"": "&quot;"
@@ -251,7 +293,7 @@
   }
 
   function detailReason(status, reason, maximumLength) {
-    if (reason.includes("Candidate outside")) return "candidate outside boundary";
+    if (reason.includes("Candidate outside")) return "outside section chainage";
     if (reason.includes("Range length exceeds")) return `range exceeds ${fmt(maximumLength)} km`;
     if (status === "SELECTED") return "";
     if (status === "PREFERRED") return "shortest acceptable range";
@@ -274,31 +316,21 @@
     return root.TML_CHAINAGE_DATA;
   }
 
-  function renderContext(result, db) {
-    const context = document.getElementById("detected-context");
-    if (result.rangeId === null || result.track === null) {
-      context.hidden = true;
-      return;
-    }
-    const group = db.rangeMap.get(`${result.rangeId}|${result.track}`);
-    document.getElementById("detected-range").textContent = group.name;
-    document.getElementById("detected-track").textContent = result.track;
-    document.getElementById("range-boundaries").textContent =
-      `Range boundaries: ${fmt(result.boundaries[0])}–${fmt(result.boundaries[1])} km`;
-    context.hidden = false;
-  }
-
   function renderFinalResult(result) {
     const container = document.getElementById("final-result");
     container.replaceChildren();
     if (result.status === STATUS.SELECTED && result.selectedRange) {
       const [start, end, length] = result.selectedRange;
+      const [toleranceStart, toleranceEnd] = toleranceRange(result.selectedRange);
+      const displayTrack = trackLabel(result.track);
       container.innerHTML = `
         <div class="result-card selected">
           <div class="result-label">Final estimated fault range</div>
-          <div class="result-range">${fmt(start)}–${fmt(end)} km</div>
-          <div>Range length: <strong>${fmt(length)} km</strong></div>
-          <div class="status-selected">SELECTED</div>
+          <div class="result-sublabel">Possible Fault Chainage:</div>
+          <div class="result-range">${displayTrack} ${fmt(start)} - ${fmt(end)} km</div>
+          <div class="result-length">Range Length: <strong>${fmt(length)} km</strong></div>
+          <div class="result-sublabel">Plus ± 0.5 km Tolerance:</div>
+          <div class="result-tolerance">${displayTrack} ${fmt(toleranceStart)} - ${fmt(toleranceEnd)} km</div>
         </div>`;
     } else if (result.status === STATUS.MULTIPLE_VALID_RANGES) {
       container.innerHTML = `<div class="alert alert-warning">Multiple acceptable ranges remain. No single final range can be selected.</div>`;
@@ -311,35 +343,33 @@
             <div class="status-preferred">PREFERRED — shortest acceptable range</div>
           </div>`);
       });
-    } else if (result.status === STATUS.NO_VALID_FAULT_RANGE) {
-      container.innerHTML = `<div class="alert alert-error"><strong>NO VALID FAULT RANGE</strong> — ${escapeHtml(result.message)}</div>`;
+    } else {
+      container.innerHTML = `<div class="result-card invalid"><div class="na-result">N/A</div></div>`;
     }
   }
 
-  function renderCombinations(result) {
-    const section = document.getElementById("options-section");
-    const body = document.getElementById("options-body");
-    body.replaceChildren();
-    if (!result.combinations.length) {
-      section.hidden = true;
-      return;
-    }
-    result.combinations.forEach((item) => {
+  function combinationsTableHtml(result, maximumLength) {
+    if (!result.combinations.length) return `<p>No candidate fault ranges were generated.</p>`;
+    const rows = result.combinations.map((item) => {
       const sensor1Note = item.sensor1Candidate.withinBoundaries ? "within" : "outside";
       const sensor2Note = item.sensor2Candidate.withinBoundaries ? "within" : "outside";
       const statusClass = item.status.toLowerCase();
-      const row = document.createElement("tr");
-      row.innerHTML = `
+      return `<tr>
         <td>${item.option}</td>
         <td>${fmt(item.sensor1Candidate.chainage)} km (${sensor1Note})</td>
         <td>${fmt(item.sensor2Candidate.chainage)} km (${sensor2Note})</td>
-        <td>${fmt(item.rangeStart)}–${fmt(item.rangeEnd)} km</td>
+        <td>${fmt(item.rangeStart)} - ${fmt(item.rangeEnd)} km</td>
         <td>${fmt(item.rangeLength)}</td>
         <td class="status-cell ${statusClass}">${item.status}</td>
-        <td>${escapeHtml(displayText(item.reason))}</td>`;
-      body.appendChild(row);
-    });
-    section.hidden = false;
+        <td>${escapeHtml(detailReason(item.status, item.reason, maximumLength) || "selected")}</td>
+      </tr>`;
+    }).join("");
+    return `<div class="table-wrap"><table>
+      <thead><tr>
+        <th>Option</th><th>CB 1 candidate</th><th>CB 2 candidate</th>
+        <th>Fault range</th><th>Length (km)</th><th>Status</th><th>Reason</th>
+      </tr></thead><tbody>${rows}</tbody>
+    </table></div>`;
   }
 
   function displayReading(value) {
@@ -356,31 +386,40 @@
       ? db.rangeMap.get(`${result.rangeId}|${result.track}`)
       : null;
     const maximumLength = db.metadata.maxAcceptableRangeKm;
-    let html = `<section class="detail-step"><h3>Step 1 — Identified range</h3>`;
+    let html = `<section class="detail-major"><h2>OHL Section Summary</h2>`;
     if (group && result.boundaries) {
-      html += `<p><strong>Range:</strong> <code>${escapeHtml(group.name)}</code><br>
-        <strong>Track:</strong> <code>${escapeHtml(group.track)}</code><br>
-        <strong>Range boundaries:</strong> <code>${fmt(result.boundaries[0])}–${fmt(result.boundaries[1])} km</code></p>`;
+      const lower = Math.min(...result.boundaries);
+      const upper = Math.max(...result.boundaries);
+      html += `<p><strong>OHL Section:</strong> <code>${escapeHtml(normalizeRangeName(group.name))}</code><br>
+        <strong>Section Chainage Length:</strong> <code>${fmt(lower)} - ${fmt(upper)} km</code>, <code>${fmt(upper - lower)} km</code></p>`;
     } else {
-      html += `<p>The selected sensors do not identify one common range and track.</p>`;
+      html += `<p>OHL Section information is unavailable for the current input.</p>`;
     }
-    html += `</section><section class="detail-step"><h3>Step 2 — Sensor inputs</h3>`;
-    inputs.forEach(({ sensorId, reading }) => {
+    html += `</section><section class="detail-major"><h2>All possible fault ranges</h2>
+      <p class="detail-limit">Maximum acceptable fault-range length: ${fmt(maximumLength)} km</p>
+      ${combinationsTableHtml(result, maximumLength)}`;
+    if (result.status === STATUS.NO_VALID_FAULT_RANGE) {
+      html += `<div class="no-valid-notice"><strong>NO VALID FAULT RANGE</strong><br>
+        All remaining candidate fault ranges exceed the ${fmt(maximumLength)} km maximum acceptable fault-range length.</div>`;
+    }
+    html += `</section><section class="detail-major"><h2>Calculation Process</h2>
+      <section class="detail-step"><h3>Step 1 — Circuit breaker inputs</h3>`;
+    inputs.forEach(({ sensorId, reading }, index) => {
       const normalized = sensorId ? String(sensorId).trim().toUpperCase() : "";
       const sensor = db.sensorMap.get(normalized);
       const parsedReading = displayReading(reading);
-      const label = normalized || "Sensor not selected";
+      const label = normalized || "Circuit breaker not selected";
       const chainage = sensor ? ` @ ${fmt(sensor.chainage)} km` : "";
       const readingLabel = parsedReading === null ? "Not provided" : `<code>${fmt(parsedReading)} km</code>`;
-      html += `<p><strong>${escapeHtml(label + chainage)}</strong><br>Reading: ${readingLabel}</p>`;
+      html += `<p><strong>${escapeHtml(label + chainage)}</strong><br>Value ${index + 1}: ${readingLabel}</p>`;
     });
-    html += `</section><section class="detail-step"><h3>Step 3 — Candidate positions</h3>`;
+    html += `</section><section class="detail-step"><h3>Step 2 — Candidate positions</h3>`;
     if (result.candidateSets.length) {
-      result.candidateSets.forEach(({ sensor, distance, candidates }) => {
+      result.candidateSets.forEach(({ sensor, distance, uniqueCandidates }) => {
         html += `<p><strong>${escapeHtml(sensor.id)}</strong></p><ul class="candidate-list">`;
-        [["minus", "−"], ["plus", "+"]].forEach(([direction, operator]) => {
-          const candidate = candidates[direction];
-          const verdict = candidate.withinBoundaries ? "Valid" : "Outside boundary";
+        uniqueCandidates.forEach((candidate) => {
+          const operator = candidate.direction === "minus" ? "−" : "+";
+          const verdict = candidate.withinBoundaries ? "Valid" : "Outside section chainage";
           html += `<li><code>${fmt(sensor.chainage)} ${operator} ${fmt(distance)} = ${fmt(candidate.chainage)} km</code> → <strong>${verdict}</strong></li>`;
         });
         html += `</ul>`;
@@ -390,46 +429,64 @@
     }
     html += `</section>`;
 
+    html += `<section class="detail-step"><h3>Step 3 — Candidate fault ranges</h3>`;
     if (result.combinations.length) {
-      html += `<section class="detail-step"><h3>Step 4 — Candidate fault ranges</h3>`;
       result.combinations.forEach((item) => {
         const reason = detailReason(item.status, item.reason, maximumLength);
         const statusClass = item.status === "SELECTED" ? "status-selected"
           : item.status === "PREFERRED" ? "status-preferred"
           : item.status === "ACCEPTABLE" ? "status-acceptable" : "status-rejected";
         html += `<div class="detail-option"><strong>Option ${item.option}</strong><br>
-          <code>${fmt(item.rangeStart)}–${fmt(item.rangeEnd)} km</code><br>
+          <code>${fmt(item.rangeStart)} - ${fmt(item.rangeEnd)} km</code><br>
           Length: <code>${fmt(item.rangeLength)} km</code><br>
           <span class="${statusClass}">${item.status}</span>${reason ? ` — ${escapeHtml(reason)}` : ""}</div>`;
       });
-      html += `</section>`;
+    } else {
+      html += `<p>${escapeHtml(displayText(result.message))}</p>`;
     }
+    if (result.status === STATUS.NO_VALID_FAULT_RANGE) {
+      html += `<div class="no-valid-notice"><strong>NO VALID FAULT RANGE</strong><br>
+        All remaining candidate fault ranges exceed ${fmt(maximumLength)} km.</div>`;
+    }
+    html += `</section>`;
 
-    html += `<section class="detail-step"><h3>Step 5 — Final result</h3>`;
+    html += `<section class="detail-step"><h3>Step 4 — Final result</h3>`;
     if (result.selectedRange) {
       const [start, end, length] = result.selectedRange;
       const finalStatus = result.status === STATUS.SELECTED ? "SELECTED" : "PREFERRED";
       const finalClass = finalStatus === "SELECTED" ? "status-selected" : "status-preferred";
-      html += `<div class="detail-option"><code>${fmt(start)}–${fmt(end)} km</code><br>
+      html += `<div class="detail-option"><code>${fmt(start)} - ${fmt(end)} km</code><br>
         Range length: <code>${fmt(length)} km</code><br>
         <span class="${finalClass}">${finalStatus}</span></div>`;
     } else {
       html += `<p><strong>${escapeHtml(result.status)}</strong><br>${escapeHtml(displayText(result.message))}</p>`;
     }
-    html += `</section>`;
+    html += `</section></section>`;
     content.innerHTML = html;
     details.hidden = false;
   }
 
   function renderResult(result, db, inputs) {
     document.getElementById("results").hidden = false;
-    renderContext(result, db);
-    const messageArea = document.getElementById("message-area");
-    messageArea.innerHTML = result.status === STATUS.INVALID_INPUT
-      ? `<div class="alert alert-error">${escapeHtml(displayText(result.message))}</div>` : "";
     renderFinalResult(result);
-    renderCombinations(result);
     renderDetails(result, db, inputs);
+  }
+
+  function sortedCircuitBreakerIds(rawData) {
+    return rawData.sensors
+      .map((sensor) => sensor.id)
+      .sort((left, right) => left.localeCompare(right, "en", { sensitivity: "base" }));
+  }
+
+  function bindAutomaticPairing(db, firstField, secondField) {
+    const synchronize = (source, target) => {
+      const pair = pairedCircuitBreaker(db, source.value);
+      target.value = pair ?? "";
+    };
+    ["input", "change"].forEach((eventName) => {
+      firstField.addEventListener(eventName, () => synchronize(firstField, secondField));
+      secondField.addEventListener(eventName, () => synchronize(secondField, firstField));
+    });
   }
 
   async function initialize() {
@@ -441,16 +498,19 @@
       }
       const db = prepareDatabase(data);
       const datalist = document.getElementById("sensor-options");
-      data.sensors.forEach((sensor) => {
+      sortedCircuitBreakerIds(data).forEach((sensorId) => {
         const option = document.createElement("option");
-        option.value = sensor.id;
+        option.value = sensorId;
         datalist.appendChild(option);
       });
+      const firstCircuitBreaker = document.getElementById("sensor-1");
+      const secondCircuitBreaker = document.getElementById("sensor-2");
+      bindAutomaticPairing(db, firstCircuitBreaker, secondCircuitBreaker);
       document.getElementById("calculator-form").addEventListener("submit", (event) => {
         event.preventDefault();
         const inputs = [
-          { sensorId: document.getElementById("sensor-1").value, reading: document.getElementById("reading-1").value },
-          { sensorId: document.getElementById("sensor-2").value, reading: document.getElementById("reading-2").value }
+          { sensorId: firstCircuitBreaker.value, reading: document.getElementById("reading-1").value },
+          { sensorId: secondCircuitBreaker.value, reading: document.getElementById("reading-2").value }
         ];
         const result = calculateFaultRange(
           db, inputs[0].sensorId, inputs[0].reading, inputs[1].sensorId, inputs[1].reading
@@ -463,7 +523,17 @@
     }
   }
 
-  const api = { STATUS, prepareDatabase, calculateFaultRange, displayText, fmt };
+  const api = {
+    STATUS,
+    prepareDatabase,
+    calculateFaultRange,
+    pairedCircuitBreaker,
+    sortedCircuitBreakerIds,
+    toleranceRange,
+    trackLabel,
+    displayText,
+    fmt
+  };
   root.TMLCalculator = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof document !== "undefined") initialize();
