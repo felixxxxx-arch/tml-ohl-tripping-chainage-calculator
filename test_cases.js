@@ -15,6 +15,7 @@ const {
   baseRangesText,
   inspectionRangesText,
   trackLabel,
+  cableLengthText,
   roundThree
 } = require("./app.js");
 
@@ -28,7 +29,12 @@ assert.equal(jsonData.ranges.length, 16);
 assert.ok(jsonData.ranges.some((item) => item.name === "HP TSC ↔ TSF"));
 assert.ok(jsonData.ranges.every((item) => !/^Section\s+[1-8]\b/i.test(item.name)));
 assert.equal(jsonData.sensors.find((item) => item.id === "CIO403").cableLength, 5.69);
-assert.equal(jsonData.sensors.find((item) => item.id === "TWF401").cableLength, 0);
+["TWF401", "TWF402", "TWF403", "TWF404"].forEach((id) => {
+  assert.equal(jsonData.sensors.find((item) => item.id === id).cableLength, "TBC");
+});
+assert.equal(jsonData.sensors.some((item) => item.id === "TWF405"), false);
+assert.equal(cableLengthText("TBC"), "TBC");
+assert.equal(cableLengthText(5.69), "5.69 km");
 
 const sortedIds = sortedCircuitBreakerIds(jsonData);
 assert.deepEqual(sortedIds, [...sortedIds].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })));
@@ -133,7 +139,7 @@ assert.equal(sameSensor.status, STATUS.INVALID_INPUT);
 
 const mismatchedTrack = calculateFaultRange(jsonData, "TWF401", "1", "TWF402", "1");
 assert.equal(mismatchedTrack.status, STATUS.INVALID_INPUT);
-assert.equal(mismatchedTrack.message, "INVALID INPUT — Sensors do not belong to the same Section and Track.");
+assert.equal(mismatchedTrack.message, "INVALID INPUT — Circuit Breakers do not belong to the same OHL Section and Track.");
 
 const missingReading = calculateFaultRange(jsonData, "TWF401", "", "CIO403", "1");
 const negativeReading = calculateFaultRange(jsonData, "TWF401", "-1", "CIO403", "1");
@@ -142,6 +148,7 @@ assert.equal(negativeReading.status, STATUS.INVALID_INPUT);
 
 const indexHtml = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
 const appJavaScript = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+const styleCss = fs.readFileSync(path.join(__dirname, "style.css"), "utf8");
 assert.match(indexHtml, /Circuit Breaker #1 ID:/);
 assert.match(indexHtml, /Circuit Breaker #2 ID:/);
 assert.ok(indexHtml.indexOf('id="sensor-1"') < indexHtml.indexOf('id="reading-1"'));
@@ -180,5 +187,10 @@ assert.doesNotMatch(appJavaScript, /\$\{displayTrack\} \$\{fmt\(start\)\} - \$\{
 assert.doesNotMatch(appJavaScript, /PREFERRED|ACCEPTABLE/);
 assert.doesNotMatch(appJavaScript, /Value \$\{index \+ 1\}:/);
 assert.match(appJavaScript, /stepThreeCombinations\.forEach\(\(item, displayIndex\)/);
+
+assert.doesNotMatch(appJavaScript, /Sensor [12] ID is missing|Unknown sensor ID|The same sensor|Sensors do not belong/);
+assert.doesNotMatch(appJavaScript, /same Range and Track|Range\/Track|range boundary/);
+assert.doesNotMatch(styleCss, /alert-warning/);
+assert.match(appJavaScript, /Maximum acceptable fault-range length/);
 
 console.log("Static calculator regression tests passed: calculation, pairing, units, tolerance, and UI structure.");

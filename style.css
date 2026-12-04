@@ -248,12 +248,6 @@ summary:focus-visible {
   color: #842121;
 }
 
-.alert-warning {
-  border: 1px solid #ead18e;
-  background: #fff6d9;
-  color: #6e4d00;
-}
-
 .table-wrap {
   overflow-x: auto;
   border: 1px solid #dbe4ec;
@@ -338,17 +332,8 @@ tbody tr.selected-row td {
 
 .summary-lines {
   display: grid;
-  gap: 0;
+  gap: 0.12rem;
   line-height: 1.5;
-}
-
-.summary-lines > div + div {
-  margin-top: 1rem;
-}
-
-.summary-lines > div:nth-child(2),
-.summary-lines > div:nth-child(4) {
-  margin-top: 0.12rem;
 }
 
 .detail-limit {

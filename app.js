@@ -122,7 +122,7 @@
 
     rawIds.forEach((rawId, index) => {
       if (rawId === null || rawId === undefined || String(rawId).trim() === "") {
-        idErrors.push(`Sensor ${index + 1} ID is missing.`);
+        idErrors.push(`Circuit Breaker #${index + 1} ID is missing.`);
         ids.push("");
       } else {
         ids.push(String(rawId).trim().toUpperCase());
@@ -132,14 +132,14 @@
 
     const missingIds = ids.filter((id) => !db.sensorMap.has(id));
     if (missingIds.length) {
-      return invalidResult(missingIds.map((id) => `Unknown sensor ID: ${id}.`));
+      return invalidResult(missingIds.map((id) => `Unknown Circuit Breaker ID: ${id}.`));
     }
-    if (ids[0] === ids[1]) return invalidResult(["The same sensor cannot be entered twice."]);
+    if (ids[0] === ids[1]) return invalidResult(["The same Circuit Breaker cannot be entered twice."]);
 
     const sensor1 = db.sensorMap.get(ids[0]);
     const sensor2 = db.sensorMap.get(ids[1]);
     if (sensor1.rangeId !== sensor2.rangeId || sensor1.track !== sensor2.track) {
-      return invalidResult(["Sensors do not belong to the same Section and Track."]);
+      return invalidResult(["Circuit Breakers do not belong to the same OHL Section and Track."]);
     }
 
     const group = db.rangeMap.get(`${sensor1.rangeId}|${sensor1.track}`);
@@ -171,14 +171,14 @@
       { sensor: sensor2, rawValue: parsed2.value, inputMode: mode, sectionLength, distance: distance2, candidates: candidates2, uniqueCandidates: uniqueCandidates2 }
     ];
     const trace = [
-      `Automatically identified Section ${group.id}, Track ${group.track}.`,
+      `Automatically identified OHL Section ${group.id}, Track ${group.track}.`,
       `Section boundaries: ${group.lowerBoundary.toFixed(3)} to ${group.upperBoundary.toFixed(3)} km.`
     ];
     const invalidReadings = [];
     candidateSets.forEach(({ sensor, uniqueCandidates }) => {
       if (!uniqueCandidates.some((candidate) => candidate.withinBoundaries)) {
         invalidReadings.push(
-          `${sensor.id} reading has no valid candidate position within its Section/Track boundaries.`
+          `${sensor.id} reading has no valid candidate position within its OHL Section boundaries.`
         );
       }
     });
@@ -203,7 +203,7 @@
         let reason;
         if (outside.length) {
           status = "REJECTED";
-          reason = `Candidate outside section boundary: ${outside.join(", ")}.`;
+          reason = `Candidate outside section chainage: ${outside.join(", ")}.`;
         } else if (length > maximumLength + tolerance) {
           status = "REJECTED";
           reason = `Range length exceeds ${maximumLength.toFixed(3)} km.`;
@@ -290,13 +290,6 @@
     return Number(value).toFixed(3);
   }
 
-  function displayText(text) {
-    return String(text)
-      .replace(/same Section and Track/g, "same Range and Track")
-      .replace(/Section\/Track/g, "Range/Track")
-      .replace(/section boundary/gi, "range boundary");
-  }
-
   function normalizeRangeName(name) {
     return String(name).replace(/\bHPTSC\b/gi, "HP TSC");
   }
@@ -361,7 +354,7 @@
     if (reason.includes("Candidate outside")) return "outside section chainage";
     if (reason.includes("Range length exceeds")) return `range exceeds ${fmt(maximumLength)} km`;
     if (status === "SELECTED") return "";
-    return displayText(reason).replace(/\.$/, "").toLowerCase();
+    return String(reason).replace(/\.$/, "").toLowerCase();
   }
 
   async function loadData() {
@@ -438,8 +431,9 @@
   }
 
   function cableLengthText(value) {
+    if (String(value ?? "").trim().toUpperCase() === "TBC") return "TBC";
     if (value === null || value === undefined || !Number.isFinite(Number(value))) return "N/A";
-    return compactNumber(value);
+    return `${compactNumber(value)} km`;
   }
 
   function renderDetails(result, db, inputs) {
@@ -461,7 +455,7 @@
       inputs.forEach(({ sensorId }) => {
         const sensor = db.sensorMap.get(String(sensorId ?? "").trim().toUpperCase());
         if (sensor) {
-          summaryRows.push(`<div><strong>${escapeHtml(sensor.id)} Cable Length:</strong> <code>${escapeHtml(cableLengthText(sensor.cableLength))} km</code></div>`);
+          summaryRows.push(`<div><strong>${escapeHtml(sensor.id)} Cable Length:</strong> <code>${escapeHtml(cableLengthText(sensor.cableLength))}</code></div>`);
         }
       });
       html += `<div class="summary-lines">${summaryRows.join("")}</div>`;
@@ -469,7 +463,7 @@
       html += `<p>OHL Section information is unavailable for the current input.</p>`;
     }
     html += `</section><section class="detail-major"><h2>All possible fault ranges</h2>
-      <p class="detail-limit">Maximum fault-range length: ${fmt(maximumLength)} km</p>
+      <p class="detail-limit">Maximum acceptable fault-range length: ${fmt(maximumLength)} km</p>
       ${combinationsTableHtml(result, maximumLength)}`;
     if (result.status === STATUS.NO_VALID_FAULT_RANGE) {
       html += `<div class="no-valid-notice"><strong>NO VALID FAULT RANGE</strong><br>
@@ -507,7 +501,7 @@
         html += `</ul>`;
       });
     } else {
-      html += `<p>${escapeHtml(displayText(result.message))}</p>`;
+      html += `<p>${escapeHtml(String(result.message))}</p>`;
     }
     html += `</section>`;
 
@@ -523,7 +517,7 @@
           <span class="${statusClass}">${item.status}</span>${reason ? ` — ${escapeHtml(reason)}` : ""}</div>`;
       });
     } else {
-      html += `<p>${escapeHtml(displayText(result.message))}</p>`;
+      html += `<p>${escapeHtml(String(result.message))}</p>`;
     }
     if (result.status === STATUS.NO_VALID_FAULT_RANGE) {
       html += `<div class="no-valid-notice"><strong>NO VALID FAULT RANGE</strong><br>
@@ -663,7 +657,7 @@
     baseRangesText,
     inspectionRangesText,
     trackLabel,
-    displayText,
+    cableLengthText,
     fmt,
     roundThree
   };
