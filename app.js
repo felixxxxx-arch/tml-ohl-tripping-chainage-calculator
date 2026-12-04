@@ -536,10 +536,38 @@
       ? result.selectedRanges
       : result.selectedRange ? [result.selectedRange] : [];
     if (finalRanges.length) {
-      const finalText = sortedRanges(finalRanges)
-        .map(([start, end, length]) => `${trackLabel(result.track)} ${fmt(start)} - ${fmt(end)} (${fmt(length)} km)`)
+      const orderedRanges = sortedRanges(finalRanges);
+      const displayTrack = trackLabel(result.track);
+      const baseText = orderedRanges
+        .map(([start, end]) => `${displayTrack} ${fmt(start)} - ${fmt(end)}`)
         .join(" & ");
-      html += `<div class="final-ranges">${rangeTextHtml(finalText)}</div>`;
+      const expandedRanges = orderedRanges.map(([start, end]) => [start - 0.5, end + 0.5]);
+      const inspectionRanges = expandedInspectionRanges(orderedRanges);
+      const mergedAnyRanges = orderedRanges.length > 1 && inspectionRanges.length < expandedRanges.length;
+      html += `<div class="step-four-result">
+        <div class="step-four-location"><span>Possible Fault Location:</span> ${rangeTextHtml(baseText)}</div>
+        <div class="step-four-error-label">Including ± 0.5 km error:</div>`;
+      if (orderedRanges.length === 1) {
+        const [baseStart, baseEnd] = orderedRanges[0];
+        const [expandedStart, expandedEnd] = expandedRanges[0];
+        const expandedLength = expandedEnd - expandedStart;
+        html += `<div class="step-four-calculation">${displayTrack} ${fmt(baseStart)} - ${fmt(baseEnd)} → <strong>${displayTrack} ${fmt(expandedStart)} - ${fmt(expandedEnd)} (${fmt(expandedLength)} km)</strong></div>`;
+      } else {
+        html += `<div class="step-four-expansion">${expandedRanges.map(([expandedStart, expandedEnd], index) => {
+          const [baseStart, baseEnd] = orderedRanges[index];
+          return `<div>${displayTrack} ${fmt(baseStart)} - ${fmt(baseEnd)} → ${displayTrack} ${fmt(expandedStart)} - ${fmt(expandedEnd)}</div>`;
+        }).join("")}</div>`;
+        if (mergedAnyRanges) {
+          const unionText = inspectionRanges
+            .map(([start, end, length]) => `${fmt(start)} - ${fmt(end)} (${fmt(length)} km)`)
+            .join(" & ");
+          html += `<div class="step-four-union"><strong>Union</strong> → <strong>${rangeTextHtml(unionText)}</strong></div>`;
+        } else {
+          const inspectionText = inspectionRangesText(orderedRanges, result.track);
+          html += `<div class="step-four-separated-final">${rangeTextHtml(inspectionText)}</div>`;
+        }
+      }
+      html += `</div>`;
     } else {
       const shortMessage = result.status === STATUS.INVALID_INPUT
         ? "Invalid input."

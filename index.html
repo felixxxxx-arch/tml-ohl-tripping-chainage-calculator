@@ -14,18 +14,11 @@
     <h1>TML OHL Tripping Chainage Calculator</h1>
 
     <form id="calculator-form" class="calculator-form" novalidate>
-      <div class="compact-row breaker-row">
+      <div class="compact-row pair-row">
         <div class="compact-field">
           <label for="sensor-1">Circuit Breaker #1 ID:</label>
           <input id="sensor-1" name="sensor1" type="text" list="sensor-options" autocomplete="off" placeholder="Choose an option">
         </div>
-        <div class="compact-field">
-          <label for="sensor-2">Circuit Breaker #2 ID:</label>
-          <input id="sensor-2" name="sensor2" type="text" list="sensor-options" autocomplete="off" placeholder="Choose an option">
-        </div>
-      </div>
-
-      <div class="compact-row fault-row">
         <div class="compact-field fault-field">
           <label for="reading-1">Fault</label>
           <span class="unit-control"><span id="unit-1" class="unit-toggle" role="radiogroup" aria-label="Circuit Breaker 1 fault unit">
@@ -33,6 +26,13 @@
             <label><input type="radio" name="unit-1" value="%"><span>%</span></label>
           </span>:</span>
           <input id="reading-1" name="reading1" type="number" inputmode="decimal" step="0.001" placeholder="0.000">
+        </div>
+      </div>
+
+      <div class="compact-row pair-row">
+        <div class="compact-field">
+          <label for="sensor-2">Circuit Breaker #2 ID:</label>
+          <input id="sensor-2" name="sensor2" type="text" list="sensor-options" autocomplete="off" placeholder="Choose an option">
         </div>
         <div class="compact-field fault-field">
           <label for="reading-2">Fault</label>

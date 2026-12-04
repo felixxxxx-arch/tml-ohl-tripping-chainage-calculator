@@ -391,11 +391,53 @@ tbody tr.selected-row td {
   line-height: 1.55;
 }
 
-.final-ranges {
-  margin: 0.45rem 0 0.35rem;
+.step-four-result {
+  margin: 0.35rem 0 0.25rem;
+}
+
+.step-four-location {
+  color: #17324d;
+  line-height: 1.5;
+}
+
+.step-four-error-label {
+  margin: 0.45rem 0 0.18rem;
   color: #17324d;
   font-weight: 800;
-  line-height: 1.55;
+  line-height: 1.5;
+}
+
+.step-four-expansion {
+  margin: 0;
+  color: #506579;
+  font-size: 0.94rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.step-four-expansion > div + div {
+  margin-top: 0.12rem;
+}
+
+.step-four-calculation {
+  color: #506579;
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+
+.step-four-calculation strong {
+  color: #17324d;
+}
+
+.step-four-union,
+.step-four-separated-final {
+  margin-top: 0.25rem;
+  color: #17324d;
+  line-height: 1.5;
+}
+
+.step-four-separated-final {
+  font-weight: 800;
 }
 
 .candidate-list {
