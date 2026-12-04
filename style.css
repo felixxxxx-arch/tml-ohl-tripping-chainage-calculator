@@ -42,39 +42,57 @@ h2 {
   background: #fff;
 }
 
-.input-grid {
+.compact-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2.2rem;
+  margin-bottom: 1rem;
 }
 
-.unit-selector {
-  margin: 0 0 1.15rem;
-  padding: 0;
-  border: 0;
+.compact-field {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 0.65rem;
 }
 
-.unit-selector legend {
-  margin-bottom: 0.5rem;
+.fault-field {
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+}
+
+.compact-field label,
+.compact-field input {
+  margin: 0;
+}
+
+.unit-control {
+  color: #273746;
   font-size: 0.98rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
-.unit-options {
+.unit-toggle {
   display: inline-grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(2rem, auto));
   overflow: hidden;
   border: 1px solid #bcc9d4;
-  border-radius: 8px;
+  border-radius: 6px;
+  background: #fff;
+  vertical-align: middle;
 }
 
-.unit-options label {
+.unit-toggle label {
   position: relative;
   margin: 0;
   cursor: pointer;
 }
 
-.unit-options input {
+.unit-toggle label + label span {
+  border-left: 1px solid #bcc9d4;
+}
+
+.unit-toggle input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -82,29 +100,22 @@ h2 {
   opacity: 0;
 }
 
-.unit-options span {
+.unit-toggle span {
   display: block;
-  min-width: 10rem;
-  padding: 0.62rem 0.9rem;
+  min-width: 2rem;
+  padding: 0.28rem 0.45rem;
+  color: #1f2f3d;
   text-align: center;
 }
 
-.unit-options label + label span {
-  border-left: 1px solid #bcc9d4;
-}
-
-.unit-options input:checked + span {
+.unit-toggle input:checked + span {
   background: #17324d;
   color: #fff;
 }
 
-.unit-options input:focus-visible + span {
+.unit-toggle input:focus-visible + span {
   outline: 3px solid rgba(255, 75, 75, 0.28);
   outline-offset: -3px;
-}
-
-.sensor-panel h2 {
-  margin: 0 0 1.1rem;
 }
 
 label {
@@ -174,11 +185,6 @@ summary:focus-visible {
   background: #f1fbf5;
 }
 
-.result-card.preferred {
-  border-left: 7px solid #d69e2e;
-  background: #fffaf0;
-}
-
 .result-card.invalid {
   display: grid;
   min-height: 8.5rem;
@@ -187,32 +193,33 @@ summary:focus-visible {
   background: #fff4f4;
 }
 
-.result-label {
-  color: #506579;
-  font-size: 0.86rem;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.result-range,
-.result-tolerance {
-  margin: 0.2rem 0 0.8rem;
+.primary-result-line {
+  margin: 0.1rem 0 0.75rem;
   color: #17324d;
-  font-size: clamp(1.55rem, 4vw, 1.85rem);
-  font-weight: 750;
-  line-height: 1.25;
+  font-size: clamp(0.98rem, 2.2vw, 1.08rem);
+  font-weight: 400;
+  line-height: 1.5;
 }
 
-.result-sublabel {
-  margin-top: 0.65rem;
-  color: #506579;
-  font-size: 0.93rem;
-  font-weight: 700;
+.primary-result-value {
+  font-weight: 400;
 }
 
-.result-length {
-  margin: 0.15rem 0 0.75rem;
-  color: #506579;
+.inspection-result-line {
+  color: #17324d;
+  font-size: clamp(0.98rem, 2.2vw, 1.08rem);
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.inspection-result-value {
+  color: #0f6f37;
+  font-weight: inherit;
+}
+
+.range-separator {
+  display: inline-block;
+  margin-inline: calc(0.65rem + 5px);
 }
 
 .na-result {
@@ -222,16 +229,12 @@ summary:focus-visible {
 }
 
 .status-selected,
-.status-preferred,
-.status-rejected,
-.status-acceptable {
+.status-rejected {
   font-weight: 800;
 }
 
 .status-selected { color: #137a3e; }
-.status-preferred { color: #9a6700; }
 .status-rejected { color: #a12727; }
-.status-acceptable { color: #204e78; }
 
 .alert {
   margin: 0.8rem 0 1rem;
@@ -291,9 +294,13 @@ tbody tr:last-child td {
 }
 
 .status-cell.selected { background: #dff5e7; color: #126a37; }
-.status-cell.preferred { background: #fff1c7; color: #805500; }
-.status-cell.acceptable { background: #e8f2ff; color: #204e78; }
 .status-cell.rejected { background: #fde8e8; color: #9b2c2c; }
+
+tbody tr.selected-row td {
+  background: #dff5e7;
+  color: #126a37;
+  font-weight: 800;
+}
 
 .calculation-details {
   margin-top: 1.25rem;
@@ -327,6 +334,21 @@ tbody tr:last-child td {
 .detail-major > h2 {
   margin: 0.55rem 0 0.7rem;
   font-size: 1.3rem;
+}
+
+.summary-lines {
+  display: grid;
+  gap: 0;
+  line-height: 1.5;
+}
+
+.summary-lines > div + div {
+  margin-top: 1rem;
+}
+
+.summary-lines > div:nth-child(2),
+.summary-lines > div:nth-child(4) {
+  margin-top: 0.12rem;
 }
 
 .detail-limit {
@@ -369,6 +391,13 @@ tbody tr:last-child td {
   line-height: 1.55;
 }
 
+.final-ranges {
+  margin: 0.45rem 0 0.35rem;
+  color: #17324d;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
 .candidate-list {
   margin: 0.3rem 0 0.85rem;
   padding-left: 1.35rem;
@@ -393,17 +422,9 @@ code {
     padding-top: 1.25rem;
   }
 
-  .input-grid {
+  .compact-row {
     grid-template-columns: 1fr;
-    gap: 0.5rem;
-  }
-
-  .unit-options {
-    width: 100%;
-  }
-
-  .unit-options span {
-    min-width: 0;
+    gap: 0.85rem;
   }
 
   .calculator-form {

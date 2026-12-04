@@ -11,7 +11,11 @@ const {
   pairedCircuitBreaker,
   sortedCircuitBreakerIds,
   toleranceRange,
-  trackLabel
+  expandedInspectionRanges,
+  baseRangesText,
+  inspectionRangesText,
+  trackLabel,
+  roundThree
 } = require("./app.js");
 
 function roundedRange(range) {
@@ -23,6 +27,8 @@ assert.equal(jsonData.sensors.length, 32);
 assert.equal(jsonData.ranges.length, 16);
 assert.ok(jsonData.ranges.some((item) => item.name === "HP TSC ↔ TSF"));
 assert.ok(jsonData.ranges.every((item) => !/^Section\s+[1-8]\b/i.test(item.name)));
+assert.equal(jsonData.sensors.find((item) => item.id === "CIO403").cableLength, 5.69);
+assert.equal(jsonData.sensors.find((item) => item.id === "TWF401").cableLength, 0);
 
 const sortedIds = sortedCircuitBreakerIds(jsonData);
 assert.deepEqual(sortedIds, [...sortedIds].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })));
@@ -58,9 +64,32 @@ assert.deepEqual(roundedRange(verifiedDt.selectedRange), [92.702, 93.340, 0.638]
 assert.deepEqual(roundedRange(toleranceRange(verifiedDt.selectedRange)), [92.202, 93.840]);
 assert.equal(trackLabel(verifiedDt.track), "D/T");
 
-const percentConventionResult = calculateFaultRange(jsonData, "CIO403", "4.300", "TWF401", "0.800");
-const kilometreConventionResult = calculateFaultRange(jsonData, "CIO403", "4.300", "TWF401", "0.800");
-assert.deepEqual(roundedRange(percentConventionResult.selectedRange), roundedRange(kilometreConventionResult.selectedRange));
+const verifiedPercent = calculateFaultRange(jsonData, "CIO403", "50", "TWF401", "30", "%");
+assert.equal(verifiedPercent.status, STATUS.SELECTED);
+assert.deepEqual(verifiedPercent.candidateSets.map((item) => item.distance), [2.401, 1.440]);
+assert.deepEqual(roundedRange(verifiedPercent.selectedRange), [90.471, 91.452, 0.981]);
+assert.deepEqual(roundedRange(toleranceRange(verifiedPercent.selectedRange)), [89.971, 91.952]);
+assert.ok(verifiedPercent.combinations.some((item) =>
+  roundedRange([item.rangeStart, item.rangeEnd, item.rangeLength]).join("|") === "91.452|93.351|1.899"
+  && item.status === "REJECTED"
+));
+assert.equal(roundThree(4.801 * 50 / 100), 2.401);
+
+const zeroPercent = calculateFaultRange(jsonData, "CIO403", "0", "TWF401", "0", "%");
+const hundredPercent = calculateFaultRange(jsonData, "CIO403", "100", "TWF401", "100", "%");
+const decimalPercent = calculateFaultRange(jsonData, "CIO403", "50.5", "TWF401", "30.25", "%");
+assert.deepEqual(zeroPercent.candidateSets.map((item) => item.distance), [0, 0]);
+assert.deepEqual(hundredPercent.candidateSets.map((item) => item.distance), [4.801, 4.801]);
+assert.deepEqual(decimalPercent.candidateSets.map((item) => item.distance), [2.425, 1.452]);
+assert.doesNotMatch(zeroPercent.message, /between 0 and 100/);
+assert.doesNotMatch(hundredPercent.message, /between 0 and 100/);
+
+const belowZeroPercent = calculateFaultRange(jsonData, "CIO403", "-0.001", "TWF401", "30", "%");
+const aboveHundredPercent = calculateFaultRange(jsonData, "CIO403", "100.001", "TWF401", "30", "%");
+assert.equal(belowZeroPercent.status, STATUS.INVALID_INPUT);
+assert.equal(aboveHundredPercent.status, STATUS.INVALID_INPUT);
+assert.match(belowZeroPercent.message, /between 0 and 100/);
+assert.match(aboveHundredPercent.message, /between 0 and 100/);
 
 const noValid = calculateFaultRange(jsonData, "WKF402", "0.000", "CIO402", "0.000");
 assert.equal(noValid.status, STATUS.NO_VALID_FAULT_RANGE);
@@ -80,8 +109,24 @@ assert.equal(new Set(oneZeroValue.combinations.map((item) =>
 
 const multiple = calculateFaultRange(jsonData, "WKF402", "0.100", "CIO402", "5.600");
 assert.equal(multiple.status, STATUS.MULTIPLE_VALID_RANGES);
-assert.ok(multiple.combinations.some((item) => item.status === "PREFERRED"));
-assert.ok(multiple.combinations.some((item) => item.status === "ACCEPTABLE"));
+assert.deepEqual(multiple.selectedRanges.map(roundedRange), [
+  [81.192, 82.618, 1.426],
+  [81.392, 82.618, 1.226]
+]);
+assert.ok(multiple.combinations
+  .filter((item) => item.sensor1Candidate.withinBoundaries && item.sensor2Candidate.withinBoundaries)
+  .every((item) => item.status === "SELECTED"));
+assert.ok(multiple.combinations.every((item) => !["PREFERRED", "ACCEPTABLE"].includes(item.status)));
+assert.equal(baseRangesText(multiple.selectedRanges, multiple.track),
+  "D/T 81.192 - 82.618 & D/T 81.392 - 82.618");
+assert.equal(inspectionRangesText(multiple.selectedRanges, multiple.track),
+  "D/T 80.692 - 83.118 (2.426 km)");
+assert.deepEqual(expandedInspectionRanges([[1, 1.2, 0.2], [3, 3.2, 0.2]]).map(roundedRange), [
+  [0.5, 1.7, 1.2],
+  [2.5, 3.7, 1.2]
+]);
+assert.equal(inspectionRangesText([[1, 1.2, 0.2], [3, 3.2, 0.2]], "UT"),
+  "U/T 0.500 - 1.700 (1.200 km) & U/T 2.500 - 3.700 (1.200 km)");
 
 const sameSensor = calculateFaultRange(jsonData, "TWF401", "1", "TWF401", "1");
 assert.equal(sameSensor.status, STATUS.INVALID_INPUT);
@@ -97,10 +142,16 @@ assert.equal(negativeReading.status, STATUS.INVALID_INPUT);
 
 const indexHtml = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
 const appJavaScript = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
-assert.match(indexHtml, /Circuit Breaker 1 ID/);
-assert.match(indexHtml, /Circuit Breaker 2 ID/);
-assert.match(indexHtml, /name="input-unit" value="Fault locator %" checked/);
-assert.match(indexHtml, /name="input-unit" value="Fault locator km"/);
+assert.match(indexHtml, /Circuit Breaker #1 ID:/);
+assert.match(indexHtml, /Circuit Breaker #2 ID:/);
+assert.match(indexHtml, /id="unit-1"/);
+assert.match(indexHtml, /id="unit-2"/);
+assert.equal((indexHtml.match(/type="radio" name="unit-[12]" value="km" checked/g) || []).length, 2);
+assert.equal((indexHtml.match(/type="radio" name="unit-[12]" value="%"/g) || []).length, 2);
+assert.doesNotMatch(indexHtml, /<select[^>]+id="unit-[12]"/);
+assert.doesNotMatch(indexHtml, /Input unit|Fault locator km|Fault locator %/);
+assert.doesNotMatch(indexHtml, />\[<|<\/span>\]:/);
+assert.match(indexHtml, /Click to show details/);
 assert.doesNotMatch(indexHtml, /Maximum acceptable fault-range length/);
 assert.doesNotMatch(indexHtml, /Detected Range|Detected Track|Range boundaries/);
 assert.match(appJavaScript, /OHL Section Summary/);
@@ -113,5 +164,14 @@ assert.match(appJavaScript, /outside section chainage/);
 assert.match(appJavaScript, /CB 1 candidate/);
 assert.match(appJavaScript, /CB 2 candidate/);
 assert.doesNotMatch(appJavaScript, /Sensor 1 position|Sensor 2 position/);
+assert.match(appJavaScript, /bindUnitSynchronization/);
+assert.match(appJavaScript, /Possible Fault Location \(including ± 0\.5 km error\)/);
+assert.match(appJavaScript, /Cable Length:/);
+assert.match(appJavaScript, /selected-row/);
+assert.match(appJavaScript, /<td>\$\{displayIndex \+ 1\}<\/td>/);
+assert.match(appJavaScript, /inspection-result-value/);
+assert.doesNotMatch(appJavaScript, /PREFERRED|ACCEPTABLE/);
+assert.doesNotMatch(appJavaScript, /Value \$\{index \+ 1\}:/);
+assert.match(appJavaScript, /stepThreeCombinations\.forEach\(\(item, displayIndex\)/);
 
 console.log("Static calculator regression tests passed: calculation, pairing, units, tolerance, and UI structure.");

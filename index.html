@@ -14,37 +14,35 @@
     <h1>TML OHL Tripping Chainage Calculator</h1>
 
     <form id="calculator-form" class="calculator-form" novalidate>
-      <div class="input-grid">
-        <section class="sensor-panel" aria-labelledby="sensor-1-heading">
-          <h2 id="sensor-1-heading">Circuit Breaker 1 ID</h2>
-          <label for="sensor-1">Select or search circuit breaker</label>
+      <div class="compact-row breaker-row">
+        <div class="compact-field">
+          <label for="sensor-1">Circuit Breaker #1 ID:</label>
           <input id="sensor-1" name="sensor1" type="text" list="sensor-options" autocomplete="off" placeholder="Choose an option">
-          <label for="reading-1">Value 1</label>
-          <input id="reading-1" name="reading1" type="number" inputmode="decimal" step="0.001" placeholder="0.000">
-        </section>
-
-        <section class="sensor-panel" aria-labelledby="sensor-2-heading">
-          <h2 id="sensor-2-heading">Circuit Breaker 2 ID</h2>
-          <label for="sensor-2">Select or search circuit breaker</label>
+        </div>
+        <div class="compact-field">
+          <label for="sensor-2">Circuit Breaker #2 ID:</label>
           <input id="sensor-2" name="sensor2" type="text" list="sensor-options" autocomplete="off" placeholder="Choose an option">
-          <label for="reading-2">Value 2</label>
-          <input id="reading-2" name="reading2" type="number" inputmode="decimal" step="0.001" placeholder="0.000">
-        </section>
+        </div>
       </div>
 
-      <fieldset class="unit-selector">
-        <legend>Input unit</legend>
-        <div class="unit-options">
-          <label>
-            <input type="radio" name="input-unit" value="Fault locator %" checked>
-            <span>Fault locator %</span>
-          </label>
-          <label>
-            <input type="radio" name="input-unit" value="Fault locator km">
-            <span>Fault locator km</span>
-          </label>
+      <div class="compact-row fault-row">
+        <div class="compact-field fault-field">
+          <label for="reading-1">Fault</label>
+          <span class="unit-control"><span id="unit-1" class="unit-toggle" role="radiogroup" aria-label="Circuit Breaker 1 fault unit">
+            <label><input type="radio" name="unit-1" value="km" checked><span>km</span></label>
+            <label><input type="radio" name="unit-1" value="%"><span>%</span></label>
+          </span>:</span>
+          <input id="reading-1" name="reading1" type="number" inputmode="decimal" step="0.001" placeholder="0.000">
         </div>
-      </fieldset>
+        <div class="compact-field fault-field">
+          <label for="reading-2">Fault</label>
+          <span class="unit-control"><span id="unit-2" class="unit-toggle" role="radiogroup" aria-label="Circuit Breaker 2 fault unit">
+            <label><input type="radio" name="unit-2" value="km" checked><span>km</span></label>
+            <label><input type="radio" name="unit-2" value="%"><span>%</span></label>
+          </span>:</span>
+          <input id="reading-2" name="reading2" type="number" inputmode="decimal" step="0.001" placeholder="0.000">
+        </div>
+      </div>
 
       <datalist id="sensor-options"></datalist>
       <button class="calculate-button" type="submit">Calculate fault range</button>
@@ -55,7 +53,7 @@
       <div id="final-result"></div>
 
       <details id="calculation-details" class="calculation-details">
-        <summary>Calculation details</summary>
+        <summary>Click to show details</summary>
         <div id="details-content" class="details-content"></div>
       </details>
     </section>
