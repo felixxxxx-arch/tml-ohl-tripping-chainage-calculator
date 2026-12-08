@@ -17,7 +17,11 @@
       <div class="compact-row pair-row">
         <div class="compact-field">
           <label for="sensor-1">Circuit Breaker #1 ID:</label>
-          <input id="sensor-1" name="sensor1" type="text" list="sensor-options" autocomplete="off" placeholder="Choose an option">
+          <div class="cb-combobox">
+            <input id="sensor-1" name="sensor1" type="text" autocomplete="off" placeholder="Choose or Type"
+              role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sensor-1-options">
+            <div id="sensor-1-options" class="cb-options" role="listbox" hidden></div>
+          </div>
         </div>
         <div class="compact-field fault-field">
           <label for="reading-1">Fault</label>
@@ -32,7 +36,11 @@
       <div class="compact-row pair-row">
         <div class="compact-field">
           <label for="sensor-2">Circuit Breaker #2 ID:</label>
-          <input id="sensor-2" name="sensor2" type="text" list="sensor-options" autocomplete="off" placeholder="Choose an option">
+          <div class="cb-combobox">
+            <input id="sensor-2" name="sensor2" type="text" autocomplete="off" placeholder="Choose or Type"
+              role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sensor-2-options">
+            <div id="sensor-2-options" class="cb-options" role="listbox" hidden></div>
+          </div>
         </div>
         <div class="compact-field fault-field">
           <label for="reading-2">Fault</label>
@@ -44,7 +52,6 @@
         </div>
       </div>
 
-      <datalist id="sensor-options"></datalist>
       <button class="calculate-button" type="submit">Calculate fault range</button>
     </form>
 

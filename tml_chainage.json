@@ -1,7 +1,7 @@
 {
   "metadata": {
     "title": "TML OHL Tripping Chainage Calculator",
-    "maxAcceptableRangeKm": 1.5,
+    "maxAcceptableRangeKm": 1.0,
     "boundaryToleranceKm": 1e-09,
     "sensorCount": 32,
     "groupCount": 16
