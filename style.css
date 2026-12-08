@@ -78,6 +78,9 @@ h2 {
   right: 0;
   max-height: 15rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   border: 1px solid #bcc9d4;
   border-radius: 8px;
   background: #fff;

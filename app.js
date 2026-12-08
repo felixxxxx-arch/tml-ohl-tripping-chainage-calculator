@@ -600,10 +600,9 @@
       }
     });
 
-    optionList.addEventListener("pointerdown", (event) => {
+    optionList.addEventListener("click", (event) => {
       const option = event.target.closest("[data-cb-id]");
       if (!option) return;
-      event.preventDefault();
       selectId(option.dataset.cbId);
     });
 
