@@ -172,6 +172,12 @@ assert.doesNotMatch(appJavaScript, /Union/);
 assert.match(appJavaScript, /Maximum acceptable fault-range length/);
 assert.match(appJavaScript, /Possible Fault Location \[<em>including ± 0\.5 km error<\/em>\]/);
 assert.match(appJavaScript, /km long/);
+assert.match(appJavaScript, /inspectionRanges.length === 1 \? "ul" : "ol"/);
+assert.match(appJavaScript, /inspection-result-list single-result/);
+assert.match(appJavaScript, /table-scroll-hint/);
+assert.match(styleCss, /\.inspection-range-chainage/);
+assert.match(appJavaScript, /Swipe to view full table/);
+assert.match(styleCss, /\.table-scroll-hint/);
 assert.doesNotMatch(appJavaScript, /Sensor [12] ID is missing|Unknown sensor ID|The same sensor|Sensors do not belong/);
 assert.match(appJavaScript, /Cable Length:/);
 

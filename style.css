@@ -301,6 +301,17 @@ summary:focus-visible {
   margin-top: 0.12rem;
 }
 
+.inspection-range-chainage {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.14em;
+}
+
+.inspection-result-list.single-result {
+  list-style-type: disc;
+}
+
+
 .na-result {
   color: #a12727;
   font-size: clamp(1.8rem, 5vw, 2.65rem);
@@ -333,6 +344,27 @@ summary:focus-visible {
   border: 1px solid #dbe4ec;
   border-radius: 10px;
   background: #fff;
+  scrollbar-gutter: stable;
+  scrollbar-color: #8698a8 #e7edf2;
+}
+
+.table-wrap::-webkit-scrollbar {
+  height: 10px;
+}
+
+.table-wrap::-webkit-scrollbar-track {
+  background: #e7edf2;
+  border-radius: 999px;
+}
+
+.table-wrap::-webkit-scrollbar-thumb {
+  background: #8698a8;
+  border: 2px solid #e7edf2;
+  border-radius: 999px;
+}
+
+.table-scroll-hint {
+  display: none;
 }
 
 table {
@@ -539,5 +571,41 @@ code {
   .inspection-result-heading,
   .inspection-result-list {
     font-size: 1rem;
+  }
+
+  .table-wrap {
+    scrollbar-width: auto;
+    padding-bottom: 2px;
+  }
+
+  .table-scroll-hint {
+    display: grid;
+    gap: 0.22rem;
+    margin: 0.35rem 0 0;
+    color: #607487;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .table-scroll-track {
+    position: relative;
+    display: block;
+    width: min(13rem, 72%);
+    height: 6px;
+    margin: 0 auto;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #dfe7ed;
+  }
+
+  .table-scroll-thumb {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 42%;
+    height: 100%;
+    border-radius: inherit;
+    background: #7d90a1;
   }
 }

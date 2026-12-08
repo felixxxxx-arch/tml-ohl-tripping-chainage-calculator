@@ -323,9 +323,9 @@
     const expandedEnd = range.end + 0.5;
     const expandedLength = expandedEnd - expandedStart;
     const low = range.probability === PROBABILITY.LOW;
-    return `<span class="inspection-range-value">${displayTrack} ${fmt(expandedStart)} - ${fmt(expandedEnd)} (${fmt(expandedLength)} km long${
+    return `<span class="inspection-range-value"><span class="inspection-range-chainage">${displayTrack} ${fmt(expandedStart)} - ${fmt(expandedEnd)}</span> <span class="inspection-range-meta">(${fmt(expandedLength)} km long${
       low ? `, ${lowProbabilityNoteHtml()}` : ""
-    })</span>`;
+    })</span></span>`;
   }
 
   function renderFinalResult(result) {
@@ -345,12 +345,16 @@
     const cardClass = result.hasHigh ? "probability-high" : "probability-low-only";
     const baseHtml = baseRanges.map((range) => baseRangeHtml(range, result.track)).join(rangeSeparatorHtml());
     const inspectionHtml = inspectionRanges.map((range) => `<li>${inspectionRangeHtml(range, result.track)}</li>`).join("");
+    const inspectionListTag = inspectionRanges.length === 1 ? "ul" : "ol";
+    const inspectionListClass = inspectionRanges.length === 1
+      ? "inspection-result-list single-result"
+      : "inspection-result-list";
 
     container.innerHTML = `
       <div class="result-card ${cardClass}">
         <div class="primary-result-line"><span>Possible Fault Location:</span> ${baseHtml}</div>
         <div class="inspection-result-heading"><strong>Possible Fault Location [<em>including ± 0.5 km error</em>]:</strong></div>
-        <ol class="inspection-result-list">${inspectionHtml}</ol>
+        <${inspectionListTag} class="${inspectionListClass}">${inspectionHtml}</${inspectionListTag}>
       </div>`;
   }
 
@@ -377,7 +381,11 @@
         <th>Option</th><th>CB 1 candidate</th><th>CB 2 candidate</th>
         <th>Fault range</th><th>Length (km)</th><th>Probability</th><th>Reason</th>
       </tr></thead><tbody>${rows}</tbody>
-    </table></div>`;
+    </table></div>
+    <div class="table-scroll-hint" aria-hidden="true">
+      <span class="table-scroll-label">← Swipe to view full table →</span>
+      <span class="table-scroll-track"><span class="table-scroll-thumb"></span></span>
+    </div>`;
   }
 
   function displayReading(value) {
