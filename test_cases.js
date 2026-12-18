@@ -12,6 +12,7 @@ const {
   pairedCircuitBreaker,
   sortedCircuitBreakerIds,
   toleranceRange,
+  stepErrorKm,
   sortBaseRanges,
   sortInspectionRanges,
   trackLabel,
@@ -145,12 +146,47 @@ const zeroValue = calculateFaultRange(jsonData, "KWF401", "0.000", "YMV403", "1.
 assert.equal(zeroValue.candidateSets[0].uniqueCandidates.length, 1);
 assert.equal(Number(zeroValue.candidateSets[0].uniqueCandidates[0].chainage.toFixed(3)), 112.339);
 
+// Error adjusts only the final inspection ranges, never candidates or probability.
+function withError(errorKm, first = 4.3, second = 0.8) {
+  return calculateFaultRange(jsonData, "CIO403", first, "TWF401", second, "km", "km", errorKm);
+}
+assert.equal(mixedProbability.errorKm, 0.5);
+for (const [errorKm, expected] of [
+  [0, [[92.711, 93.351], [91.111, 93.351]]],
+  ["0.25", [[92.461, 93.601], [90.861, 93.601]]],
+  [0.5, [[92.211, 93.851], [90.611, 93.851]]],
+  [0.7, [[92.011, 94.051], [90.411, 94.051]]]
+]) {
+  const result = withError(errorKm);
+  assert.equal(result.errorKm, Number(errorKm));
+  assert.deepEqual(result.combinations, mixedProbability.combinations);
+  assert.deepEqual(sortInspectionRanges(result.resultRanges).map(
+    (range) => roundedRange(toleranceRange(range, result.errorKm))
+  ), expected);
+}
+assert.equal(withError(5, 3.86, 0).resultRanges[0].probability, PROBABILITY.HIGH);
+assert.equal(withError(0, 3.861, 0).resultRanges[0].probability, PROBABILITY.LOW);
+assert.equal(withError(0.25, 10, 0).status, STATUS.INVALID_INPUT);
+for (const value of ["", " ", null, -0.001, NaN, Infinity, "abc"]) {
+  const invalid = withError(value);
+  assert.equal(invalid.status, STATUS.INVALID_INPUT);
+  assert.match(invalid.message, /Error value/);
+}
+assert.equal(stepErrorKm("0.25", 1), 0.35);
+assert.equal(stepErrorKm("0.25", -1), 0.15);
+assert.equal(stepErrorKm(0.05, -1), 0);
+assert.equal(stepErrorKm(0, -1), 0);
+assert.equal(stepErrorKm(0.12345, 1), 0.22345);
+let stepped = 0.25;
+for (let i = 0; i < 20; i++) stepped = stepErrorKm(stepped, 1);
+assert.equal(stepped, 2.25);
+
 // Static/UI structure checks.
 const indexHtml = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
 const appJavaScript = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
 const styleCss = fs.readFileSync(path.join(__dirname, "style.css"), "utf8");
-assert.match(indexHtml, /Circuit Breaker #1 ID:/);
-assert.match(indexHtml, /Circuit Breaker #2 ID:/);
+assert.match(indexHtml, /Circuit Breaker #1:/);
+assert.match(indexHtml, /Circuit Breaker #2:/);
 assert.equal((indexHtml.match(/placeholder="Choose or Type"/g) || []).length, 2);
 assert.doesNotMatch(indexHtml, /Choose an option/);
 assert.doesNotMatch(indexHtml, /<datalist/);
@@ -170,7 +206,13 @@ assert.match(appJavaScript, /N\/A — Invalid Input/);
 assert.match(appJavaScript, /probability-low-only/);
 assert.doesNotMatch(appJavaScript, /Union/);
 assert.match(appJavaScript, /Maximum acceptable fault-range length/);
-assert.match(appJavaScript, /Possible Fault Location \[<em>including ± 0\.5 km error<\/em>\]/);
+assert.match(indexHtml, /id="error-km".*min="0" step="any" value="0\.5"/);
+assert.doesNotMatch(indexHtml, /Circuit Breaker #[12] ID/);
+assert.match(appJavaScript, /<strong>Possible Fault Location<\/strong> \[<em>including ± \$\{result.errorKm\} km error<\/em>\]/);
+assert.match(appJavaScript, /Including ± \$\{result.errorKm\} km error/);
+assert.match(appJavaScript, /All possible fault ranges \(before applying error\)/);
+assert.match(appJavaScript, /OHL Section Chainage Length:/);
+assert.doesNotMatch(appJavaScript, /km \(within\)|primary-result-line|Cable Length:<\/strong>/);
 assert.match(appJavaScript, /km long/);
 assert.match(appJavaScript, /inspectionRanges.length === 1 \? "ul" : "ol"/);
 assert.match(appJavaScript, /inspection-result-list single-result/);
@@ -181,4 +223,4 @@ assert.match(styleCss, /\.table-scroll-hint/);
 assert.doesNotMatch(appJavaScript, /Sensor [12] ID is missing|Unknown sensor ID|The same sensor|Sensors do not belong/);
 assert.match(appJavaScript, /Cable Length:/);
 
-console.log("Static calculator regression tests passed: mixed units, 1.000 km probability logic, invalid/outside handling, TBC data, and responsive CB chooser structure.");
+console.log("Static calculator regression tests passed: adjustable error, mixed units, 1.000 km probability logic, invalid/outside handling, TBC data, and responsive CB chooser structure.");

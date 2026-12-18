@@ -16,7 +16,7 @@
     <form id="calculator-form" class="calculator-form" novalidate>
       <div class="compact-row pair-row">
         <div class="compact-field">
-          <label for="sensor-1">Circuit Breaker #1 ID:</label>
+          <label for="sensor-1">Circuit Breaker #1:</label>
           <div class="cb-combobox">
             <input id="sensor-1" name="sensor1" type="text" autocomplete="off" placeholder="Choose or Type"
               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sensor-1-options">
@@ -35,7 +35,7 @@
 
       <div class="compact-row pair-row">
         <div class="compact-field">
-          <label for="sensor-2">Circuit Breaker #2 ID:</label>
+          <label for="sensor-2">Circuit Breaker #2:</label>
           <div class="cb-combobox">
             <input id="sensor-2" name="sensor2" type="text" autocomplete="off" placeholder="Choose or Type"
               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sensor-2-options">
@@ -49,6 +49,21 @@
             <label><input type="radio" name="unit-2" value="%"><span>%</span></label>
           </span>:</span>
           <input id="reading-2" name="reading2" type="number" inputmode="decimal" step="0.001" placeholder="0.000">
+        </div>
+      </div>
+
+      <div class="compact-row">
+        <div class="compact-field error-field">
+          <label for="error-km">Error:</label>
+          <span aria-hidden="true">±</span>
+          <div class="error-control">
+            <input id="error-km" name="errorKm" type="number" inputmode="decimal" min="0" step="any" value="0.5" required aria-describedby="error-unit">
+            <div class="error-steppers">
+              <button type="button" aria-label="Increase error by 0.1 km" data-step="1"></button>
+              <button type="button" aria-label="Decrease error by 0.1 km" data-step="-1"></button>
+            </div>
+          </div>
+          <span id="error-unit">km</span>
         </div>
       </div>
 

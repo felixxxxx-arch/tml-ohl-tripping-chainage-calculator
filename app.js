@@ -1,6 +1,8 @@
 (function (root) {
   "use strict";
 
+  const DEFAULT_ERROR_KM = 0.5;
+
   const STATUS = Object.freeze({
     INVALID_INPUT: "INVALID INPUT",
     RESULTS: "RESULTS"
@@ -121,7 +123,8 @@
     sensor2Id,
     sensor2Reading,
     inputMode1 = "km",
-    inputMode2 = inputMode1
+    inputMode2 = inputMode1,
+    errorInput = DEFAULT_ERROR_KM
   ) {
     const db = rawData.sensorMap ? rawData : prepareDatabase(rawData);
     const tolerance = db.metadata.boundaryToleranceKm;
@@ -133,7 +136,7 @@
 
     rawIds.forEach((rawId, index) => {
       if (rawId === null || rawId === undefined || String(rawId).trim() === "") {
-        idErrors.push(`Circuit Breaker #${index + 1} ID is missing.`);
+        idErrors.push(`Circuit Breaker #${index + 1} is missing.`);
         ids.push("");
       } else {
         ids.push(String(rawId).trim().toUpperCase());
@@ -173,6 +176,10 @@
     });
     const rawInputs = parsed.map((item) => item.value ?? null);
     const parseErrors = parsed.map((item) => item.error).filter(Boolean);
+    const errorKm = displayReading(errorInput);
+    if (errorKm === null || errorKm < 0 || !Number.isFinite(2 * errorKm)) {
+      parseErrors.push("Enter a valid Error value of 0 km or more.");
+    }
     if (parseErrors.length) return invalidResult(parseErrors, { ...baseContext, rawInputs });
 
     const distances = parsed.map((item, index) => (
@@ -248,6 +255,7 @@
 
     return {
       ...baseContext,
+      errorKm,
       status: STATUS.RESULTS,
       message: hasHigh
         ? "At least one high-probability fault range was found."
@@ -273,10 +281,10 @@
     return track === "DT" ? "D/T" : "U/T";
   }
 
-  function toleranceRange(range) {
+  function toleranceRange(range, errorKm = DEFAULT_ERROR_KM) {
     const start = Array.isArray(range) ? range[0] : range.start;
     const end = Array.isArray(range) ? range[1] : range.end;
-    return [start - 0.5, end + 0.5];
+    return [start - errorKm, end + errorKm];
   }
 
   function sortBaseRanges(ranges) {
@@ -289,9 +297,8 @@
   function sortInspectionRanges(ranges) {
     return [...ranges].sort((left, right) => {
       const probabilityOrder = Number(left.probability === PROBABILITY.LOW) - Number(right.probability === PROBABILITY.LOW);
-      const leftLength = left.length + 1;
-      const rightLength = right.length + 1;
-      return probabilityOrder || leftLength - rightLength || left.start - right.start || left.end - right.end;
+      // Adding the same error at both ends preserves the original length order.
+      return probabilityOrder || left.length - right.length || left.start - right.start || left.end - right.end;
     });
   }
 
@@ -317,11 +324,10 @@
     }</span>`;
   }
 
-  function inspectionRangeHtml(range, track) {
+  function inspectionRangeHtml(range, track, errorKm) {
     const displayTrack = trackLabel(track);
-    const expandedStart = range.start - 0.5;
-    const expandedEnd = range.end + 0.5;
-    const expandedLength = expandedEnd - expandedStart;
+    const [expandedStart, expandedEnd] = toleranceRange(range, errorKm);
+    const expandedLength = range.length + 2 * errorKm;
     const low = range.probability === PROBABILITY.LOW;
     return `<span class="inspection-range-value"><span class="inspection-range-chainage">${displayTrack} ${fmt(expandedStart)} - ${fmt(expandedEnd)}</span> <span class="inspection-range-meta">(${fmt(expandedLength)} km long${
       low ? `, ${lowProbabilityNoteHtml()}` : ""
@@ -340,11 +346,9 @@
       return;
     }
 
-    const baseRanges = sortBaseRanges(result.resultRanges);
     const inspectionRanges = sortInspectionRanges(result.resultRanges);
     const cardClass = result.hasHigh ? "probability-high" : "probability-low-only";
-    const baseHtml = baseRanges.map((range) => baseRangeHtml(range, result.track)).join(rangeSeparatorHtml());
-    const inspectionHtml = inspectionRanges.map((range) => `<li>${inspectionRangeHtml(range, result.track)}</li>`).join("");
+    const inspectionHtml = inspectionRanges.map((range) => `<li>${inspectionRangeHtml(range, result.track, result.errorKm)}</li>`).join("");
     const inspectionListTag = inspectionRanges.length === 1 ? "ul" : "ol";
     const inspectionListClass = inspectionRanges.length === 1
       ? "inspection-result-list single-result"
@@ -352,8 +356,7 @@
 
     container.innerHTML = `
       <div class="result-card ${cardClass}">
-        <div class="primary-result-line"><span>Possible Fault Location:</span> ${baseHtml}</div>
-        <div class="inspection-result-heading"><strong>Possible Fault Location [<em>including ± 0.5 km error</em>]:</strong></div>
+        <div class="inspection-result-heading"><strong>Possible Fault Location</strong> [<em>including ± ${result.errorKm} km error</em>]:</div>
         <${inspectionListTag} class="${inspectionListClass}">${inspectionHtml}</${inspectionListTag}>
       </div>`;
   }
@@ -368,8 +371,8 @@
         : `range exceeds ${fmt(maximumLength)} km`;
       return `<tr${rowClass}>
         <td>${displayIndex + 1}</td>
-        <td>${fmt(item.sensor1Candidate.chainage)} km (within)</td>
-        <td>${fmt(item.sensor2Candidate.chainage)} km (within)</td>
+        <td>${fmt(item.sensor1Candidate.chainage)} km</td>
+        <td>${fmt(item.sensor2Candidate.chainage)} km</td>
         <td>${fmt(item.rangeStart)} - ${fmt(item.rangeEnd)} km</td>
         <td>${fmt(item.rangeLength)}</td>
         <td class="probability-cell ${probabilityClass}">${item.probability}</td>
@@ -426,12 +429,12 @@
       const upper = Math.max(...result.boundaries);
       const summaryRows = [
         `<div><strong>OHL Section:</strong> <code>${escapeHtml(normalizeRangeName(group.name))}</code></div>`,
-        `<div><strong>Section Chainage Length:</strong> <code>${fmt(lower)} - ${fmt(upper)} km</code>, <code>${fmt(upper - lower)} km</code></div>`
+        `<div><strong>OHL Section Chainage Length:</strong> <code>${fmt(lower)} - ${fmt(upper)} km</code>, <code>${fmt(upper - lower)} km</code></div>`
       ];
       inputs.forEach(({ sensorId }) => {
         const sensor = db.sensorMap.get(String(sensorId ?? "").trim().toUpperCase());
         if (sensor) {
-          summaryRows.push(`<div><strong>${escapeHtml(sensor.id)} Cable Length:</strong> <code>${escapeHtml(cableLengthText(sensor.cableLength))}</code></div>`);
+          summaryRows.push(`<div>${escapeHtml(sensor.id)} Cable Length: <code>${escapeHtml(cableLengthText(sensor.cableLength))}</code></div>`);
         }
       });
       html += `<div class="summary-lines">${summaryRows.join("")}</div>`;
@@ -439,7 +442,7 @@
       html += `<p>OHL Section information is unavailable for the current input.</p>`;
     }
 
-    html += `</section><section class="detail-major"><h2>All possible fault ranges</h2>
+    html += `</section><section class="detail-major"><h2>All possible fault ranges (before applying error)</h2>
       <p class="detail-limit">Maximum acceptable fault-range length: ${fmt(maximumLength)} km</p>
       ${combinationsTableHtml(result, maximumLength)}
     </section>`;
@@ -510,18 +513,12 @@
       const baseHtml = baseRanges.map((range) => baseRangeHtml(range, result.track)).join(rangeSeparatorHtml());
       html += `<div class="step-four-result">
         <div class="step-four-location"><span>Possible Fault Location:</span><div class="step-four-base-ranges">${baseHtml}</div></div>
-        <div class="step-four-error-label">Including ± 0.5 km error:</div>
+        <div class="step-four-error-label">Including ± ${result.errorKm} km error:</div>
         <div class="step-four-expansion">`;
 
       inspectionRanges.forEach((range) => {
         const displayTrack = trackLabel(result.track);
-        const expandedStart = range.start - 0.5;
-        const expandedEnd = range.end + 0.5;
-        const expandedLength = expandedEnd - expandedStart;
-        const low = range.probability === PROBABILITY.LOW;
-        html += `<div>${displayTrack} ${fmt(range.start)} - ${fmt(range.end)} → <strong>${displayTrack} ${fmt(expandedStart)} - ${fmt(expandedEnd)} (${fmt(expandedLength)} km long${
-          low ? `, ${lowProbabilityNoteHtml()}` : ""
-        })</strong></div>`;
+        html += `<div>${displayTrack} ${fmt(range.start)} - ${fmt(range.end)} → <strong>${inspectionRangeHtml(range, result.track, result.errorKm)}</strong></div>`;
       });
       html += `</div></div>`;
     } else {
@@ -532,6 +529,19 @@
 
     content.innerHTML = html;
     details.hidden = false;
+    const table = content.querySelector(".table-wrap");
+    if (table) {
+      const thumb = content.querySelector(".table-scroll-thumb");
+      const syncScrollHint = () => {
+        if (!table.scrollWidth) return;
+        thumb.style.width = `${100 * table.clientWidth / table.scrollWidth}%`;
+        thumb.style.left = `${100 * table.scrollLeft / table.scrollWidth}%`;
+      };
+      table.addEventListener("scroll", syncScrollHint, { passive: true });
+      details.ontoggle = syncScrollHint;
+    } else {
+      details.ontoggle = null;
+    }
   }
 
   function renderResult(result, db, inputs) {
@@ -568,6 +578,35 @@
     firstUnit.addEventListener("change", synchronizeDownward);
   }
 
+  function stepErrorKm(value, direction) {
+    // Preserve the current decimal offset instead of snapping to a tenth.
+    const current = Math.max(0, displayReading(value) ?? 0);
+    const [digits, exponent = 0] = String(current).split("e");
+    const places = Math.max(1, (digits.split(".")[1]?.length ?? 0) - Number(exponent));
+    return Math.max(0, Number((current + direction / 10).toFixed(Math.min(places, 100))));
+  }
+
+  function bindErrorControl(field) {
+    const control = field.closest(".error-control");
+    const adjust = (direction) => {
+      field.value = String(stepErrorKm(field.value, direction));
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    control.querySelectorAll("[data-step]").forEach((button) => {
+      button.addEventListener("click", () => adjust(Number(button.dataset.step)));
+    });
+    field.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+      event.preventDefault();
+      adjust(event.key === "ArrowUp" ? 1 : -1);
+    });
+    control.addEventListener("wheel", (event) => {
+      if (document.activeElement !== field || !event.deltaY || event.ctrlKey) return;
+      event.preventDefault();
+      adjust(event.deltaY < 0 ? 1 : -1);
+    }, { passive: false });
+  }
+
   function bindCircuitBreakerCombobox(input, optionList, ids) {
     let currentMatches = [];
 
@@ -588,9 +627,9 @@
 
     const selectId = (id) => {
       input.value = id;
-      hide();
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.dispatchEvent(new Event("change", { bubbles: true }));
+      hide();
     };
 
     ["focus", "click", "input"].forEach((eventName) => {
@@ -650,14 +689,17 @@
       const secondOptions = document.getElementById("sensor-2-options");
       const firstUnit = document.getElementById("unit-1");
       const secondUnit = document.getElementById("unit-2");
+      const errorField = document.getElementById("error-km");
+      const form = document.getElementById("calculator-form");
+      const results = document.getElementById("results");
 
       bindCircuitBreakerCombobox(firstCircuitBreaker, firstOptions, circuitBreakerIds);
       bindCircuitBreakerCombobox(secondCircuitBreaker, secondOptions, circuitBreakerIds);
       bindAutomaticPairing(db, firstCircuitBreaker, secondCircuitBreaker);
       bindPrimaryUnitSynchronization(firstUnit, secondUnit);
+      bindErrorControl(errorField);
 
-      document.getElementById("calculator-form").addEventListener("submit", (event) => {
-        event.preventDefault();
+      const calculate = () => {
         const inputs = [
           {
             sensorId: firstCircuitBreaker.value,
@@ -677,9 +719,25 @@
           inputs[1].sensorId,
           inputs[1].reading,
           inputs[0].unit,
-          inputs[1].unit
+          inputs[1].unit,
+          errorField.value
         );
         renderResult(result, db, inputs);
+      };
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        calculate();
+      });
+      form.addEventListener("input", (event) => {
+        if (results.hidden) return;
+        if (event.target !== errorField) {
+          results.hidden = true;
+          return;
+        }
+        const details = document.getElementById("calculation-details");
+        const wasOpen = details.open;
+        calculate();
+        details.open = wasOpen;
       });
     } catch (error) {
       startupError.textContent = `Unable to load the chainage database: ${error.message}`;
@@ -695,6 +753,7 @@
     pairedCircuitBreaker,
     sortedCircuitBreakerIds,
     toleranceRange,
+    stepErrorKm,
     sortBaseRanges,
     sortInspectionRanges,
     trackLabel,
